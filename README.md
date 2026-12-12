@@ -137,7 +137,7 @@ Looking for an <strong>internship, junior developer, trainee or freelance</stron
 
 <h2 align="center">Hackathons</h2>
 
-- 🥇 **IBM TechXchange 2026 (Aug 2026) — 1st place** with *Hindsight* (team).
+- 🥇 **IBM TechXchange 2026 — 1st place** with *Hindsight* (team). Hackathon in Aug 2026, award announced in Sep, and the prize trip to the conference in Atlanta in Oct 2026.
 - 🏁 **Hack Brasil 2026 (Dec 2026) — Finalist** with *HumanoBill* (Payments & finance track). In the in-person final in São Paulo, AI judges from Cognition, Firecrawl, Google and NVIDIA scored it **9.5/10 on code** and **9.1/10 on the live product**.
 - 🧪 **Hacklab Glina 2026 (Dec 2026)** — *Lina Responde*, challenge 07 "Compliance that speaks Portuguese", team Bug do Hackaton.
 - 🥇 **PMI-DF Hackathon · PMI Sleep 5 (Sep 2026) — 1st place in IBM's independent technical evaluation** *(not the overall hackathon)*. A credit-analysis workspace that gathers client, operation and evidence to support human review (simulated data). My contribution was on the **product side**, not implementation: product concept and business rules, Product Model Canvas and pitch script, guiding the team's implementation. [Repo](https://github.com/guxvr/PMI-Sleep-5)
