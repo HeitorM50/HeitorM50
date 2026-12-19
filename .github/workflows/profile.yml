@@ -1,0 +1,59 @@
+name: Update profile telemetry
+
+on:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-telemetry
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: "3.12"
+
+      # fonttools recorta as fontes embutidas em cada SVG
+      - name: Install font subsetter
+        run: python -m pip install --disable-pip-version-check fonttools==4.60.1 brotli==1.1.0
+
+      - name: Test the stats logic
+        run: node --test profile/*.test.mjs
+
+      - name: Fetch public GitHub data
+        run: node profile/github.mjs profile-data.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROFILE_USER: ${{ github.repository_owner }}
+
+      - name: Render the telemetry card
+        run: node profile/render.mjs dist profile-data.json --only=telemetry
+
+      # Se a API falhar, o passo acima para o job e o card anterior continua publicado.
+      - name: Publish to the output branch
+        uses: crazy-max/ghaction-github-pages@v3.1.0
+        with:
+          target_branch: output
+          build_dir: dist
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
