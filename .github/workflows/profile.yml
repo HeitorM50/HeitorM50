@@ -46,8 +46,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PROFILE_USER: ${{ github.repository_owner }}
 
-      - name: Render the telemetry card
-        run: node profile/render.mjs dist profile-data.json --only=telemetry
+      - name: Render the contributions jaw
+        run: node profile/render.mjs dist profile-data.json --so=dentes
 
       # Se a API falhar, o passo acima para o job e o card anterior continua publicado.
       - name: Publish to the output branch

@@ -1,142 +1,81 @@
-// Cards do README no traço do portfólio: papel branco, contorno preto, azul elétrico e as peças do androide
-// Uso: node profile/render.mjs <pasta-de-saida> <dados.json> [--only=telemetry]
-import nfs from 'node:fs'
-import { C, T, img, chamfer, wrap, fmt, md, svg, LEVEL } from './cards.mjs'
-import { ID, TOTAL, TIMELINE, PROJECTS, PENDING, STACK, LINKS } from './content.mjs'
-import { computeStats } from './github.mjs'
-const [OUT, DATA] = process.argv.slice(2).filter(a => !a.startsWith('--'))
-if (!OUT || !DATA) { console.error('Uso: node profile/render.mjs <saida> <dados.json> [--only=telemetry]'); process.exit(1) }
-nfs.mkdirSync(OUT, { recursive: true })
-const GH = computeStats(JSON.parse(nfs.readFileSync(DATA, 'utf8')).data.user)
-const DAYS = GH.days
-const W = 840, HALF = 414, sizes = {}
-// o conteúdo nunca some: só o pulso nos fios e a sequência do calendário se mexem
-const CSS = `.pulso{stroke-dasharray:14 400;animation:pulso 4s linear infinite}@keyframes pulso{from{stroke-dashoffset:414}to{stroke-dashoffset:0}}
-.pisca{animation:pisca 3s infinite both}@keyframes pisca{0%,60%,100%{opacity:1}75%{opacity:.35}}`
-const MED = 'font-weight="500" letter-spacing="-.4"'
-const fio = (d, cor, i=0) => `<path d="${d}" fill="none" stroke="${C.tinta}" stroke-width="8"/><path d="${d}" fill="none" stroke="${cor}" stroke-width="5"/><path d="${d}" fill="none" stroke="#fff" stroke-width="3" class="pulso" style="animation-delay:-${i*0.9}s"/>`
-let uid = 0
-function ficha(w, h, inner, { fundo = C.papel, c = 22 } = {}) {
-  const id = 'c' + (++uid), d = chamfer(1, 1, w-2, h-2, c)
-  return `<defs><clipPath id="${id}"><path d="${d}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="${w}" height="${h}" fill="${fundo}"/>${inner}</g><path d="${d}" fill="none" stroke="${C.tinta}" stroke-width="2"/>`
+// README do perfil: um pôster contínuo do androide desmontado, fatiado em imagens clicáveis
+// Uso: node profile/render.mjs <pasta-de-saida> <dados.json> [--so=dentes]
+// Sem --so, grava todas as fatias (claro e escuro) e reescreve o README.md
+import fs from 'node:fs'; import {execFileSync} from 'node:child_process'; import {computeStats} from './github.mjs'; import {PROJ,HACK,TAGS,PINOS,LINKS} from './content.mjs'
+const HERE=new URL('.',import.meta.url).pathname, OUT=process.argv[2], GH=computeStats(JSON.parse(fs.readFileSync(process.argv[3],'utf8')).data.user), DAYS=GH.days, W=840, SO=(process.argv[4]||'').replace('--so=','')
+// fonttools recorta as fontes; local: SUBSET="uv run --no-project --with fonttools --with brotli pyftsubset"
+const SUB=(process.env.SUBSET||'pyftsubset').split(' ')
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'), uri=f=>'data:image/webp;base64,'+fs.readFileSync(`${HERE}img/${f}.webp`).toString('base64')
+// largura e altura lidas do cabeçalho do webp
+const dim=f=>{const b=fs.readFileSync(`${HERE}img/${f}.webp`),t=b.toString('latin1',12,16);if(t==='VP8X')return[1+b.readUIntLE(24,3),1+b.readUIntLE(27,3)];if(t==='VP8 ')return[b.readUInt16LE(26)&16383,b.readUInt16LE(28)&16383];throw new Error('webp não suportado: '+f)}
+const TEMA={claro:{fundo:'#FFFFFF',texto:'#0B0B14',forte:'#1400D6',acento:'#D3150A',leve:'#4A4E5E'},escuro:{fundo:'#1400D6',texto:'#FFFFFF',forte:'#FFFFFF',acento:'#FFC400',leve:'#D5DAFF'}}
+const K='#0B0B14', COR={r:['#FF2A1C','#A80F08'],b:['#2E6BFF','#0E2FA8'],g:['#18B53C','#0A6B22'],y:['#FFC21A','#C07A00'],o:['#FF7A14','#B34600'],w:['#F2F4F9','#98A1BD'],k:['#2B2C3A','#0B0B14'],p:['#FF7FA6','#B93A63']}
+// alturas do pôster
+const Y={olhos:560,cab:910,proj:1010,rh:150}; Y.hack=Y.proj+6*Y.rh; Y.pend=Y.hack+100; Y.tags=Y.pend+232; Y.dentes=Y.tags+372; Y.chip=Y.dentes+430; Y.fim=Y.chip+520; Y.plug=Y.fim+110; Y.H=Y.plug+190
+// ---------- cabos: 13 saem de trás da máscara; cada um termina num lugar ----------
+const lane=i=>36+i*15, CABOS=[]
+const desce=(i,ate)=>{const x=lane(i);let s='',y=600,px=x,k=0;while(y<ate){let ny=y+85+((i*37+k*23)%30);if(ate-ny<60)ny=ate;const nx=ny===ate?x:x+Math.sin(i*1.9+ ++k*1.3)*4;s+=`C${px.toFixed(1)},${((y+ny)/2).toFixed(1)} ${nx.toFixed(1)},${((y+ny)/2).toFixed(1)} ${nx.toFixed(1)},${ny}`;px=nx;y=ny}return s}
+const saida=i=>{const sx=470+((i*5)%13)*20, x=lane(i), f=400+((i*7)%5)*18;return `M${sx},230C${sx},${f+60} ${x},${f} ${x},600`}
+const cor=(i)=>i>6?PROJ[12-i].c:i>3?HACK[6-i][3]:LINKS[i][2]
+for(let i=0;i<13;i++){let d=saida(i),fim
+ if(i>6){const r=12-i,y=Y.proj+r*Y.rh+Y.rh/2;d+=desce(i,y-70)+`C${lane(i)},${y-10} ${lane(i)+20},${y} ${lane(i)+80},${y}H318`;fim=y+20}
+ else if(i>3){const k=i-4,x=[190,470,750][k],yt=Y.pend+16+(2-k)*20;d+=desce(i,yt-28)+`Q${lane(i)},${yt} ${lane(i)+28},${yt}H${x-28}Q${x},${yt} ${x},${yt+28}V${Y.pend+92}`;fim=Y.pend+110}
+ else{const x=105+i*210,yt=Y.plug+18+(3-i)*18;d+=desce(i,yt-26)+(Math.abs(x-lane(i))<20?'':`Q${lane(i)},${yt} ${lane(i)+26},${yt}H${x-26}Q${x},${yt} ${x},${yt+26}`)+`V${Y.plug+112}`;fim=Y.H}
+ CABOS.push({d,c:cor(i),fim,i})}
+const cabos=(y0,y1)=>CABOS.filter(c=>c.fim>y0).map(({d,c,i})=>{const[a,b]=COR[c];return `<path d="${d}" stroke="${K}" stroke-width="15"/><path d="${d}" stroke="${a}" stroke-width="11"/><path d="${d}" stroke="${b}" stroke-width="4.6" transform="translate(2.3 1.8)"/><path d="${d}" stroke="#fff" stroke-width="2" opacity=".85" transform="translate(-2.4 -1.8)"/><path d="${d}" stroke="#fff" stroke-width="5" pathLength="1000" class="pulso" style="animation-delay:-${(i*1.7%9).toFixed(1)}s"/>`}).join('')
+const T=(x,y,f,s,c,t,a='')=>`<text x="${x}" y="${y}" class="${f}" font-size="${s}" fill="${c}" ${a}>${esc(t)}</text>`
+const G='font-weight="500" letter-spacing="-1.3"'
+const conector=(x,y,c,rot=0)=>`<g transform="translate(${x} ${y}) rotate(${rot})"><rect x="0" y="-15" width="34" height="30" fill="${K}"/><rect x="4" y="-11" width="26" height="22" fill="#2B2C3A"/><path d="M10,-11V11M17,-11V11M24,-11V11" stroke="${K}" stroke-width="2.4"/><rect x="33" y="-11" width="12" height="22" fill="#D9DEE9" stroke="${K}" stroke-width="2"/><rect x="1" y="-11" width="4" height="22" fill="${COR[c][0]}"/></g>`
+const CSS=`path{fill:none;stroke-linecap:butt}.s path{stroke-linejoin:round}.pulso{stroke-dasharray:5 995;animation:p 9s linear infinite}@keyframes p{from{stroke-dashoffset:1000}to{stroke-dashoffset:0}}
+.b1,.b2{opacity:0;animation:e 9s steps(1) infinite}.b2{animation-name:d}@keyframes e{0%,18%{opacity:0}19%,38%{opacity:1}39%,100%{opacity:0}}@keyframes d{0%,56%{opacity:0}57%,78%{opacity:1}79%,100%{opacity:0}}
+.palp{transform-box:fill-box;transform-origin:50% 0;transform:scaleY(0);animation:pi 9s infinite}@keyframes pi{0%,47%,51%,87%,91%,100%{transform:scaleY(0)}48.6%,49.4%,88.6%,89.4%{transform:scaleY(1)}}
+.olha{animation:ol 9s infinite}@keyframes ol{0%,18%,39%,56%,79%,100%{transform:none}20%,38%{transform:translate(-7px,2px)}58%,78%{transform:translate(7px,0)}}
+.bate{animation:ba 4s infinite}@keyframes ba{0%,70%,100%{transform:none}74%,82%{transform:translateY(9px)}78%,86%{transform:translateY(1px)}}
+.faisca{animation:fa 2.6s steps(1) infinite}@keyframes fa{0%,8%,16%{opacity:1}4%,12%,20%,100%{opacity:0}}
+.led{animation:le 3s steps(1) infinite}@keyframes le{0%,100%{opacity:1}80%{opacity:.2}}
+.balanca{transform-box:fill-box;transform-origin:50% 0;animation:bl 5s ease-in-out infinite}@keyframes bl{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}`
+// ---------- cenas (coordenadas do pôster inteiro) ----------
+const CENA={
+ mascara(t){const mw=490,mh=mw*dim('mask')[1]/960,x=338,y=58,e=mw/960,oy=Math.floor(dim('mask')[1]*14/100)*e,[ow,oh]=dim('olhosE');
+  const olho=(cx,cy,rx,ry)=>`<ellipse cx="${x+cx*mw}" cy="${y+cy*mh}" rx="${rx*mw}" ry="${ry*mh}" fill="#15151f" stroke="${K}" stroke-width="2" class="palp"/>`
+  return `<image x="${x}" y="${y}" width="${mw}" height="${mh}" href="${uri('mask')}"/>`+['E','D'].map((k,i)=>`<image class="b${i+1}" x="${x+120*e}" y="${y+oy}" width="${ow*e}" height="${oh*e}" href="${uri('olhos'+k)}"/>`).join('')
+  +olho(.292,.327,.128,.135)+olho(.765,.32,.112,.13)
+  +T(28,112,'b',62,t.forte,"I'm Heitor.",'font-weight="500" letter-spacing="-2.8"')+['This is my head,','taken apart.'].map((l,i)=>T(31,160+i*34,'b',29,t.forte,l,G)).join('')
+  +['Software Engineering at UnB,','Brasília. I build software,','AI agents and embedded','telemetry, and I measure','what they do.'].map((l,i)=>T(31,244+i*26,'b',20,t.texto,l)).join('')},
+ olhos(t){const aro=(cx,ti,ls)=>{const cy=Y.olhos+206,R=138;return `<image x="${cx-R}" y="${cy-R}" width="${2*R}" height="${2*R}" href="${uri('aro')}"/><g class="olha"><circle cx="${cx}" cy="${cy}" r="99" fill="#11111b" stroke="${K}" stroke-width="2"/><path d="M${cx-78},${cy-34}A85,85 0 0 1 ${cx-20},${cy-83}" stroke="#fff" stroke-width="7" opacity=".85"/><path d="M${cx+60},${cy+60}A85,85 0 0 1 ${cx+22},${cy+82}" stroke="#2E6BFF" stroke-width="6"/>`+T(cx,cy-32,'d',24,'#FF5B4A',ti,'text-anchor="middle"')+ls.map((l,i)=>T(cx,cy-2+i*24,'b',18.5,'#fff',l,'text-anchor="middle" font-weight="500"')).join('')+'</g>'}
+  return T(278,Y.olhos+44,'b',34,t.forte,'What I have my eyes on.',G)+aro(408,'Now',['vehicle dynamics','in C++, and the','UnBaja car'])+aro(694,'Next',['an internship','or job in','software and AI'])},
+ cab(t){return T(270,Y.cab+44,'b',34,t.forte,'Six cables, six projects.',G)+T(270,Y.cab+74,'b',19,t.texto,'Click a part to see what it powers.')},
+ proj(t,i){const p=PROJ[i],y=Y.proj+i*Y.rh+Y.rh/2,[w,h]=dim(p.img),k=Math.min(128/w,126/h);return `<image x="${424-w*k/2}" y="${y-h*k/2}" width="${w*k}" height="${h*k}" href="${uri(p.img)}"/>`+conector(300,y,p.c)+`<circle cx="317" cy="${y-24}" r="4.5" fill="#18D84A" stroke="${K}" stroke-width="1.6" class="led" style="animation-delay:-${i*.7}s"/>`+T(506,y-38,'d',16,t.acento,p.b)+T(506,y-8,'b',28,t.texto,p.n,'font-weight="600" letter-spacing="-.9"')+p.d.map((l,j)=>T(506,y+20+j*23,'b',18.5,t.texto,l)).join('')},
+ hack(t){return T(270,Y.hack+46,'b',34,t.forte,'Three still looking for a socket.',G)+T(270,Y.hack+76,'b',19,t.texto,'December hackathons, with Eduardo Dal Pizzol. Results pending.')},
+ pend(t){return HACK.map(([n,e,,c],k)=>{const x=[750,470,190][k],y=Y.pend+88;return conector(x,y,c,90)+`<g class="faisca" style="animation-delay:-${k*.9}s"><path d="M${x-15},${y+52}l-9,11M${x},${y+54}v15M${x+15},${y+52}l9,11" stroke="${t.fundo==='#FFFFFF'?'#FF7A14':'#FFC400'}" stroke-width="4"/></g>`}).join('')},
+ tags(t){return T(130,Y.tags+52,'b',34,t.forte,"Where I've been plugged in.",G)+TAGS.map(([d,r,n],i)=>{const y=Y.tags+80+i*94,x=138;return `<path d="M${x+22},${y+38}C${x-20},${y+20} ${x-70},${y+24} ${x-104},${y+34}M${x+22},${y+42}C${x-20},${y+56} ${x-70},${y+50} ${x-104},${y+42}" stroke="${K}" stroke-width="5"/><path d="M${x+22},${y+38}C${x-20},${y+20} ${x-70},${y+24} ${x-104},${y+34}M${x+22},${y+42}C${x-20},${y+56} ${x-70},${y+50} ${x-104},${y+42}" stroke="#F2F4F9" stroke-width="2"/><path d="M${x+24},${y}H812V${y+80}H${x+24}L${x},${y+56}V${y+24}Z" style="fill:#fff" stroke="${K}" stroke-width="2.4"/><circle cx="${x+24}" cy="${y+40}" r="7" fill="${t.fundo}" stroke="${K}" stroke-width="2.4"/>`+T(x+48,y+33,'b',21,K,r,'font-weight="600" letter-spacing="-.5"')+T(796,y+32,'d',16,'#D3150A',d,'text-anchor="end"')+T(x+48,y+60,'b',18,'#33374A',n)}).join('')},
+ dentes(t){const m=new Map();DAYS.forEach(d=>{const k=d.date.slice(0,7);m.set(k,(m.get(k)||0)+(d.contributionCount??0))});const L=[...m].slice(-12),mx=Math.max(...L.map(l=>l[1])),x0=132,p=57,yg=Y.dentes+330,yt=Y.dentes+92
+  const dente=(x,y,w,h,cima,c='#FBFAF4')=>{const r=Math.min(12,h/2.2),d=cima?`M${x},${y}V${y+h-r}Q${x},${y+h} ${x+r},${y+h}H${x+w-r}Q${x+w},${y+h} ${x+w},${y+h-r}V${y}Z`:`M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`;return `<path d="${d}" style="fill:${c}" stroke="${K}" stroke-width="2.4"/><path d="M${x+w-7},${cima?y+4:y+r}V${cima?y+h-r:y+h-3}" stroke="${c==='#FBFAF4'?'#B9C1DC':'#A80F08'}" stroke-width="7"/><path d="M${x+7},${cima?y+4:y+r}V${cima?y+h-r:y+h-4}" stroke="#fff" stroke-width="3"/>`}
+  const barra=(y,h)=>`<rect x="${x0-14}" y="${y}" width="${12*p+18}" height="${h}" rx="12" fill="#C9D0E0" stroke="${K}" stroke-width="2.6"/><rect x="${x0-10}" y="${y+h*.5}" width="${12*p+10}" height="${h*.4}" rx="6" fill="#4A5170"/><rect x="${x0-4}" y="${y+4}" width="${12*p-4}" height="${h*.2}" rx="3" fill="#fff"/>`
+  return T(130,Y.dentes+48,'b',34,t.forte,'My year on GitHub, one tooth a month.',G)+`<g class="bate">`+L.map((_,i)=>dente(x0+i*p+2,yt+16,p-7,54-Math.abs(i-5.5)*2.4,true)).join('')+barra(yt-8,32)+'</g>'
+  +L.map(([k,v],i)=>{const h=16+v/mx*118,top=v===mx;return dente(x0+i*p+2,yg-h,p-7,h+8,false,top?'#FF2A1C':undefined)+T(x0+i*p+p/2-1.5,yg-h-8,'d',16,top?t.acento:t.texto,v,'text-anchor="middle"')+T(x0+i*p+p/2-1.5,yg+56,'d',16,t.texto,new Date(k+'-15').toLocaleDateString('en-US',{month:'short'}),'text-anchor="middle"')}).join('')+barra(yg,34)
+  +T(130,yg+88,'b',19,t.texto,`${GH.total.toLocaleString('en-US')} contributions in 12 months, ${GH.prs} pull requests, longest streak of ${GH.best.len} days.`)},
+ chip(t){const n=PINOS.length/2,p=30,y0=Y.chip+86,cx=476,w=230,h=n*p+14;return T(130,Y.chip+48,'b',34,t.forte,`${PINOS.length} pins, one tool on each.`,G)
+  +PINOS.map(([l,c],i)=>{const e=i<n,y=y0+7+(e?i:PINOS.length-1-i)*p+p/2,x=e?cx-w/2-30:cx+w/2;return `<rect x="${x}" y="${y-7}" width="30" height="14" fill="${COR[c][0]}" stroke="${K}" stroke-width="2.2"/>`+T(e?x-12:x+42,y+6.5,'b',19,t.texto,l,e?'text-anchor="end"':'')}).join('')
+  +`<rect x="${cx-w/2}" y="${y0}" width="${w}" height="${h}" fill="#1B1B27" stroke="${K}" stroke-width="3"/><path d="M${cx-w/2+3},${y0+h-3}V${y0+3}H${cx+w/2-3}" stroke="#6B7294" stroke-width="3"/><path d="M${cx-22},${y0}a22,22 0 0 0 44,0" style="fill:${t.fundo}" stroke="${K}" stroke-width="3"/><circle cx="${cx-w/2+24}" cy="${y0+26}" r="7" fill="#6B7294"/><path d="M${cx-w/2+3},${y0+h*.72}L${cx+w/2-3},${y0+h*.34}V${y0+h*.46}L${cx-w/2+3},${y0+h*.84}Z" style="fill:#fff" opacity=".07"/>`
+  +T(cx,y0+h/2-12,'d',50,'#fff','HR-01','text-anchor="middle"')+T(cx,y0+h/2+20,'d',18,'#B9C1DC','Brasília, 2026','text-anchor="middle"')},
+ fim(t){return T(130,Y.fim+48,'b',34,t.forte,'Four cables left. Plug in.',G)+T(130,Y.fim+79,'b',19,t.texto,'Looking for an internship or job in software and AI. Brasília or remote.')},
+ plug(t){return LINKS.map(([l,,c],i)=>{const x=105+i*210,y=Y.plug+108;return `<path d="M${x-88},${y+32}H${x+76}L${x+88},${y+44}V${y+74}H${x-76}L${x-88},${y+62}Z" style="fill:${i?'#fff':K}" stroke="${K}" stroke-width="2.4"/>`+conector(x,y-6,c,90)+T(x,y+61,'d',21,i?K:'#fff',l,'text-anchor="middle"')}).join('')}
 }
-const seta = (x, y, cor) => `<path d="M${x},${y}H${x+16}M${x+10},${y-6}L${x+16},${y}L${x+10},${y+6}" stroke="${cor}" stroke-width="2" fill="none"/>`
-const titulo = (t, y=54, cor=C.tinta) => T(32, y, 'b', 30, cor, t, 'font-weight="500" letter-spacing="-1"')
-
-// ---------- ABERTURA ----------
-{
-  const h = 420, G = 'font-weight="500" letter-spacing="-3.2"'
-  let s = `<image x="187" y="0" width="467" height="420" href="${img('androide.jpg')}"/>`
-  s += T(30, 88, 'b', 74, C.azul, 'Heitor', G) + T(W-30, 88, 'b', 74, C.azul, 'Ricardo', G + ' text-anchor="end"')
-  wrap(ID.school, 30).forEach((l,i) => s += T(32, 122 + i*20, 'b', 15, C.azul, l, 'font-weight="500"'))
-  wrap(ID.prize, 24).forEach((l,i) => s += T(W-32, 122 + i*20, 'b', 15, C.azul, l, 'font-weight="500" text-anchor="end"'))
-  const li = wrap(ID.intro, 27); li.forEach((l,i) => s += T(32, h - 34 - (li.length-1-i)*22, 'b', 16, C.azul, l, 'font-weight="500"'))
-  s += `<path d="${chamfer(W-206, h-74, 174, 44, 12)}" fill="${C.tinta}"/>` + T(W-188, h-46, 'd', 16, C.papel, 'Open the head') + seta(W-62, h-52, C.papel)
-  sizes.header = svg(OUT, 'header', W, h, `Heitor Ricardo. ${ID.school}. ${ID.prize}. ${ID.intro}`, CSS, ficha(W, h, s))
-}
-
-// ---------- PROJETOS ----------
-{
-  const h = 132
-  let s = titulo('Six projects in six parts.', 56, C.papel)
-  s += T(32, 88, 'b', 16, C.papel, 'Each part does in the machine what the project does in the world.')
-  s += T(W-32, 62, 'd', 40, C.papel, String(TOTAL), 'text-anchor="end"') + T(W-32, 88, 'b', 14, C.papel, 'projects on the portfolio', 'text-anchor="end"')
-  s += fio(`M-6,114H${W+6}`, '#FFC400')
-  sizes.projects = svg(OUT, 'projects', W, h, `Six projects in six parts. ${TOTAL} projects on the portfolio.`, CSS, ficha(W, h, s, { fundo: C.azul }))
-}
-PROJECTS.forEach(p => {
-  const h = 404, ih = 192
-  let s = `<image x="0" y="0" width="${HALF}" height="${ih}" preserveAspectRatio="xMidYMid slice" href="${img(p.slug + '.jpg')}"/>`
-  s += `<rect y="${ih}" width="${HALF}" height="34" fill="${C.tinta}"/>` + T(20, ih+22, 'd', 14, C.papel, p.badge)
-  s += T(20, 254, 'd', 14, C.verm, p.part) + T(20, 282, 'b', 25, C.tinta, p.name, 'font-weight="600" letter-spacing="-.8"') + seta(HALF-38, 274, C.tinta)
-  wrap(p.desc, 54).forEach((l,j) => s += T(20, 308 + j*20, 'b', 14.5, C.tinta, l))
-  s += `<path d="M20,346H${HALF-20}" stroke="${C.linha}"/>`
-  s += T(20, 380, 'd', 24, C.tinta, p.fact[0]) + T(20 + p.fact[0].length*14.5 + 10, 379, 'b', 14, C.cinza, p.fact[1]) + T(HALF-20, 379, 'b', 14, C.cinza, p.who, 'text-anchor="end"')
-  sizes['p-'+p.slug] = svg(OUT, 'p-'+p.slug, HALF, h, `${p.part}: ${p.name}. ${p.desc} ${p.badge}.`, CSS, ficha(HALF, h, s))
-})
-
-// ---------- AGUARDANDO RESULTADO ----------
-sizes.pending = svg(OUT, 'pending', W, 96, 'Submitted, awaiting results. Three hackathons from December 2026.', CSS, ficha(W, 96, titulo('Submitted, awaiting results.', 46) + T(32, 72, 'b', 15, C.cinza, 'Three hackathons from December 2026, paired with Eduardo Dal Pizzol.')))
-PENDING.forEach(p => {
-  const w = 272, h = 226
-  let s = `<image width="${w}" height="153" preserveAspectRatio="xMidYMid slice" href="${img(p.slug + '.jpg')}"/><path d="M0,153H${w}" stroke="${C.tinta}" stroke-width="2"/>`
-  s += T(20, 184, 'b', 19, C.tinta, p.name, 'font-weight="600" letter-spacing="-.5"') + T(20, 207, 'b', 13.5, C.cinza, p.event) + seta(w-36, 178, C.tinta)
-  sizes['h-'+p.slug] = svg(OUT, 'h-'+p.slug, w, h, `${p.name}, ${p.event}`, CSS, ficha(w, h, s, { c: 16 }))
-})
-
-// ---------- LINHA DO TEMPO ----------
-{
-  const y0 = 104, rh = 38, h = y0 + TIMELINE.length*rh + 6, cores = ['#E3170A','#FFC400','#1F5BFF','#12A63A','#FF7A00','#E3170A','#1F5BFF']
-  let s = titulo('Growing responsibility, from code to leadership.')
-  s += fio(`M44,${y0-14}V${y0 + (TIMELINE.length-1)*rh}`, '#1F5BFF')
-  TIMELINE.forEach(([date, text, tag], i) => {
-    const y = y0 + i*rh, win = /1st|Finalist/.test(tag)
-    s += `<circle cx="44" cy="${y-5}" r="8" fill="${cores[i]}" stroke="${C.tinta}" stroke-width="2"/>`
-    s += T(70, y, 'd', 14, C.azul, date) + T(150, y, 'b', 15.5, C.tinta, text, win ? 'font-weight="600"' : '')
-    s += T(W-32, y, 'd', 14, win ? C.verm : C.cinza, tag, 'text-anchor="end"')
-  })
-  sizes.timeline = svg(OUT, 'timeline', W, h, 'Timeline: ' + TIMELINE.map(([d,t])=>`${t} (${d})`).join('; ') + '.', CSS, ficha(W, h, s))
-}
-
-// ---------- FERRAMENTAS ----------
-{
-  const y0 = 82, rh = 38, h = y0 + STACK.length*rh + 14
-  let s = titulo('Tools I work with.')
-  STACK.forEach(([cat, items], i) => {
-    const y = y0 + i*rh; s += T(32, y+18, 'd', 14, C.verm, cat)
-    let x = 126; items.forEach(t => { const w = t.length*7.3 + 24; s += `<rect x="${x}" y="${y}" width="${w}" height="27" fill="${C.papel}" stroke="${C.tinta}" stroke-width="1.5"/>` + T(x+w/2, y+18, 'b', 14, C.tinta, t, 'text-anchor="middle" font-weight="500"'); x += w + 8 })
-  })
-  sizes.stack = svg(OUT, 'stack', W, h, 'Tools: ' + STACK.map(([c,i])=>`${c}: ${i.join(', ')}`).join('. ') + '.', CSS, ficha(W, h, s))
-}
-
-// ---------- TELEMETRIA ----------
-{
-  const x0 = 32, y0 = 106, sq = 12, gap = 2.6, st = sq + gap
-  const first = new Date(DAYS[0].date+'T12:00:00Z').getUTCDay()
-  const pos = i => { const n = i + first; return [Math.floor(n/7), n%7] }
-  const tons = [C.gelo, '#B4BDF7', '#7C86F0', '#4338E3', C.azul]
-  let s = titulo(`${fmt(GH.total)} contributions in the last 12 months.`), lastM = -1
-  DAYS.forEach((x,i) => {
-    const [c,r] = pos(i), dia = new Date(x.date+'T12:00:00Z'), m = dia.getUTCMonth()
-    if (m !== lastM && r === 0 && c < 52) { s += T(x0 + c*st, y0 - 10, 'b', 12, C.cinza, dia.toLocaleDateString('en-US',{month:'short',timeZone:'UTC'})); lastM = m }
-    const best = i >= GH.best.start && i < GH.best.start + GH.best.len
-    s += `<rect x="${(x0+c*st).toFixed(1)}" y="${(y0+r*st).toFixed(1)}" width="${sq}" height="${sq}" fill="${best ? C.verm : tons[LEVEL[x.contributionLevel]]}" ${best ? `class="pisca" style="animation-delay:${((i-GH.best.start)*0.07).toFixed(2)}s"` : ''}/>`
-  })
-  const sy = y0 + 7*st + 20
-  const nums = [[fmt(GH.commits),'commits'],[fmt(GH.prs),'pull requests'],[fmt(GH.issues),'issues'],[`${GH.best.len}`,'days, longest streak'],[`${GH.cur}`,'days, current streak']]
-  const cw = (W - 64) / nums.length
-  nums.forEach(([n,l],i) => {
-    const x = x0 + i*cw
-    if (i) s += `<path d="M${x-14},${sy}v52" stroke="${C.linha}"/>`
-    s += T(x, sy + 28, 'd', 32, i === 3 ? C.verm : C.tinta, n) + T(x, sy + 50, 'b', 14, C.cinza, l)
-  })
-  s += T(x0, sy + 82, 'b', 13.5, C.cinza, `${fmt(GH.private)} private contributions, ${GH.repos} public repos, ${GH.stars} stars. Longest streak: ${md(DAYS[GH.best.start].date)} to ${md(DAYS[GH.best.start+GH.best.len-1].date)}. Updated daily.`)
-  // linguagens: um cabo segmentado
-  const ly = sy + 104, lw = W - 64, cores = ['#1400D6', '#E3170A', '#FFC400', '#12A63A', '#FF7A00', '#0B0B14']
-  let lx = x0, leg = x0
-  GH.langs.forEach(([n,p],i) => {
-    const w = lw * p/100, lab = `${n} ${p.toFixed(1)}%`
-    s += `<rect x="${lx.toFixed(1)}" y="${ly}" width="${w.toFixed(1)}" height="18" fill="${cores[i]}"/>`; lx += w
-    s += `<rect x="${leg}" y="${ly+34}" width="11" height="11" fill="${cores[i]}" stroke="${C.tinta}"/>` + T(leg + 17, ly + 44, 'b', 13.5, C.tinta, lab); leg += lab.length*7 + 36
-  })
-  s += `<rect x="${x0}" y="${ly}" width="${lw}" height="18" fill="none" stroke="${C.tinta}" stroke-width="2"/>`
-  const h = ly + 68
-  sizes.telemetry = svg(OUT, 'telemetry', W, h, `${fmt(GH.total)} contributions in the last 12 months: ${GH.commits} commits, ${GH.prs} pull requests, ${GH.issues} issues. Longest streak ${GH.best.len} days, current ${GH.cur} days. Languages by code bytes in public repos: ` + GH.langs.map(([n,p])=>`${n} ${p.toFixed(1)}%`).join(', ') + '.', CSS, ficha(W, h, s))
-}
-
-// ---------- LINKS ----------
-LINKS.forEach(([slug, label], i) => {
-  const w = 196, h = 52, cheio = i === 0
-  const s = `<path d="${chamfer(1,1,w-2,h-2,13)}" fill="${cheio ? C.azul : C.papel}" stroke="${C.tinta}" stroke-width="2"/>` + T(20, 32, 'd', 17, cheio ? C.papel : C.tinta, label) + seta(w-38, 26, cheio ? C.papel : C.tinta)
-  sizes['link-'+slug] = svg(OUT, 'link-'+slug, w, h, label, CSS, s)
-})
-
-// ---------- FECHAMENTO ----------
-{
-  const h = 310
-  let s = `<image x="${W-551-10}" y="0" width="551" height="310" href="${img('contato.jpg')}"/>`
-  wrap(ID.looking, 24).forEach((l,i) => s += T(32, 104 + i*42, 'b', 38, C.papel, l, 'font-weight="500" letter-spacing="-1.4"'))
-  s += T(32, 104 + wrap(ID.looking, 24).length*42 + 2, 'b', 17, C.papel, ID.where)
-  sizes.footer = svg(OUT, 'footer', W, h, `${ID.looking} ${ID.where}`, CSS, ficha(W, h, s, { fundo: '#1400D6' }))
-}
-console.log(Object.entries(sizes).filter(([,v])=>v).map(([k,v])=>`${k} ${(v/1024).toFixed(0)}KB`).join(' · '))
+CENA.pend=(f=>t=>f(t)+HACK.map(([n,e],k)=>{const x=[750,470,190][k];return T(x,Y.pend+186,'b',24,t.texto,n,'font-weight="600" letter-spacing="-.7" text-anchor="middle"')+T(x,Y.pend+209,'b',17,t.leve,e,'text-anchor="middle"')}).join(''))(CENA.pend)
+const F=[['mascara',0,Y.olhos,'https://heitorm50.github.io/en/',"I'm Heitor. This is my head, taken apart. Software Engineering at UnB, Brasília. I build software, AI agents and embedded telemetry, and I measure what they do."],['olhos',Y.olhos,Y.cab,null,'Now: vehicle dynamics in C++ and the UnBaja car. Next: an internship or job in software and AI.'],['cab',Y.cab,Y.proj,'https://heitorm50.github.io/en/#gaveta','Six cables, six projects.'],
+ ...PROJ.map((p,i)=>['proj',Y.proj+i*Y.rh,Y.proj+(i+1)*Y.rh,p.u,`${p.n}: ${p.b}. ${p.d.join(' ')}`,i]),
+ ['hack',Y.hack,Y.pend,'https://heitorm50.github.io/en/#aberto','Three hackathon projects, results pending.'],
+ ...[2,1,0].map((k,j)=>['pend',Y.pend,Y.tags,HACK[k][2],`${HACK[k][0]}, ${HACK[k][1]}`,'h'+j,j*280,280]),
+ ['tags',Y.tags,Y.dentes,'https://heitorm50.github.io/en/#experiencia',TAGS.map(t=>t.join(': ')).join(' ')],['dentes',Y.dentes,Y.chip,null,`${GH.total} contributions in the last 12 months`],['chip',Y.chip,Y.fim,null,'Tools: '+PINOS.map(p=>p[0]).join(', ')],['fim',Y.fim,Y.plug,null,'Looking for an internship or job in software and AI. Brasília or remote.'],
+ ...LINKS.map((l,i)=>['plug',Y.plug,Y.H,l[1],l[0],'l'+i,i*210,210])]
+const faces={};function fonte(corpo){let s='';for(const[k,f]of[['d','chakra-600'],['b','inter-tight']]){const ch=[...new Set([...corpo.matchAll(new RegExp(`class="${k}"[^>]*>([^<]*)<`,'g'))].map(m=>m[1].replace(/&amp;/g,'&')).join(''))].sort().join('');if(!ch)continue;const id=k+ch;if(!faces[id]){const tmp=`${OUT}/.fonte.woff2`;execFileSync(SUB[0],[...SUB.slice(1),`${HERE}fonts/${f}.woff2`,`--text=${ch}`,'--flavor=woff2',`--output-file=${tmp}`,'--layout-features=kern'],{stdio:'ignore'});faces[id]=fs.readFileSync(tmp).toString('base64');fs.unlinkSync(tmp)}s+=`@font-face{font-family:${k}F;font-weight:100 900;src:url(data:font/woff2;base64,${faces[id]}) format('woff2')}`}return s}
+const lista=[];let tot=0;fs.mkdirSync(OUT,{recursive:true})
+for(const[tn,t]of Object.entries(TEMA))for(const[c,y0,y1,u,alt,x,vx=0,vw=W]of F){if(SO&&c!==SO)continue
+  const nome=c+(x??''),corpo=CENA[c](t,x),s=`<svg xmlns="http://www.w3.org/2000/svg" width="${vw}" height="${y1-y0}" viewBox="${vx} ${y0} ${vw} ${y1-y0}" role="img"><title>${esc(alt)}</title><style>${fonte(corpo)}.d{font-family:dF,"Arial Narrow",sans-serif;font-weight:600}.b{font-family:bF,system-ui,sans-serif}text{white-space:pre}${CSS}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style><rect x="${vx}" y="${y0-1}" width="${vw}" height="${y1-y0+2}" fill="${t.fundo}"/><g class="s">${cabos(y0,y1)}</g>${corpo}</svg>`
+  if(SO||c!=='dentes')fs.writeFileSync(`${OUT}/${nome}-${tn}.svg`,s);tot+=s.length;if(tn==='claro')lista.push({c,nome,u,alt,w:+(vw/W*100).toFixed(4)})}
+// README: uma linha só, sem espaço entre as imagens, para as fatias se encostarem
+if(!SO){const q=s=>esc(s).replace(/"/g,'&quot;')
+  const md=lista.map(({c,nome,u,alt,w})=>{const b=c==='dentes'?'https://raw.githubusercontent.com/HeitorM50/HeitorM50/output':'./assets',a=c==='dentes'?'My year on GitHub, one tooth a month, updated daily':alt,i=`<picture><source media="(prefers-color-scheme: dark)" srcset="${b}/${nome}-escuro.svg"><img src="${b}/${nome}-claro.svg" width="${w}%" align="top" alt="${q(a)}"></picture>`;return u?`<a href="${u}">${i}</a>`:i}).join('')
+  fs.writeFileSync(new URL('../README.md',import.meta.url),`<p>${md}</p>\n`)}
+console.log(lista.length,'fatias,',(tot/1048576).toFixed(2)+'MB')
